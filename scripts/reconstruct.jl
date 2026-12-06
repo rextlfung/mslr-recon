@@ -101,7 +101,7 @@ function run_recon(;
             "Install CUDA.jl with:  julia -e 'using Pkg; Pkg.add(\"CUDA\")'")
         device_str = CUDA.name(CUDA.device())
         println("GPU acceleration enabled  (device: ", device_str, ")")
-        println("  Free VRAM: ", round(CUDA.available_memory() / 1e9; digits=1), " GB  /  ",
+        println("  Free VRAM: ", round(CUDA.free_memory() / 1e9; digits=1), " GB  /  ",
                 round(CUDA.total_memory()     / 1e9; digits=1), " GB total")
     else
         cpu_model = strip(Sys.cpu_info()[1].model)
@@ -183,7 +183,7 @@ function run_recon(;
     if use_gpu
         GC.gc(true); CUDA.reclaim()
         println("  VRAM after freeing ksp0_gpu: free=",
-                round(CUDA.available_memory()/1e9; digits=2), " GB")
+                round(CUDA.free_memory()/1e9; digits=2), " GB")
     end
 
 
@@ -335,7 +335,7 @@ function run_recon(;
     # reg_cost is logged for free via g_prox (sum of thresholded singular values).
     backend_str = use_gpu ? "GPU" : "CPU"
     if use_gpu
-        free_b, total_b = CUDA.available_memory(), CUDA.total_memory()
+        free_b, total_b = CUDA.free_memory(), CUDA.total_memory()
         println("  VRAM before FISTA: free=", round(free_b/1e9; digits=2),
                 " GB / total=", round(total_b/1e9; digits=2), " GB")
     end

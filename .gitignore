@@ -8,6 +8,8 @@
 *.mat
 *.h5
 *.hdf5
+*.nii.gz
+examples/output/
 
 # Jupyter / Pluto notebooks (use scripts/ instead)
 *.ipynb

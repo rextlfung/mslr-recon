@@ -67,6 +67,9 @@ mslr-recon/
 │   ├── kernel_tests.jl       # SENSE operator adjoint consistency (⟨Ax,y⟩ ≈ ⟨x,A'y⟩)
 │   └── sigma1A_tests.jl      # Measure σ₁(A) via power iteration
 │
+├── examples/
+│   └── simulated_demo.jl     # Self-contained toy example (simulated data, CPU, minutes) — start here
+│
 └── experiments/
     ├── 20260317tap.jl        # Finger-tapping, 18 coils, Nt=387, 1-scale half-overlapping; λ sweep over 2 datasets
     └── 20260409tap.jl        # Finger-tapping, 21 coils, Nt=375, 1-scale half-overlapping; λ sweep over 2 datasets
@@ -80,7 +83,8 @@ mslr-recon/
 
 - Julia ≥ 1.9 (tested on 1.12)
 - [BART](https://mrirecon.github.io/bart/) for computing sensitivity maps (external, not included)
-- NVIDIA GPU + [CUDA.jl](https://github.com/JuliaGPU/CUDA.jl) for GPU acceleration (optional)
+- NVIDIA GPU + [CUDA.jl](https://github.com/JuliaGPU/CUDA.jl) ≥ 5.4 for GPU acceleration (optional; tested with 5.11.0)
+- Tested package versions are in the `[compat]` section of `Project.toml`; the full resolved set is in `Manifest.toml` (git-ignored, created by `Pkg.instantiate()`)
 
 ### Installation
 
@@ -89,6 +93,31 @@ git clone https://github.com/your-username/mslr-recon.git
 cd mslr-recon
 julia --project=. -e 'using Pkg; Pkg.instantiate()'
 ```
+
+### Try it without data (simulated demo)
+
+No download and no GPU needed. `examples/simulated_demo.jl` simulates a small 3D + time experiment (24×24×10 voxels, 6 coils, 80 frames, two task-activated regions, time-varying R = 4 undersampling, noise), reconstructs it with `run_recon` on the CPU, and evaluates NRMSE and the task-activation GLM against the zero-filled adjoint and a fully sampled reference:
+
+```bash
+julia -t auto --project=. examples/simulated_demo.jl
+```
+
+The first run precompiles packages (a few minutes); the three reconstructions then take seconds each. Representative output (CPU; the seed is fixed):
+
+```
+method                      NRMSE    peak t   #vox t>5  mean t, ROI  mean t, elsewhere
+fully sampled (R=1)         0.018    15.6     32        11.7         -0.04
+zero-filled SENSE adjoint   0.181    3.6      0         1.2          0.23
+MSLR λ_GLOBAL=0.03          0.011    16.5     725       14.5         4.75
+MSLR λ_GLOBAL=0.1           0.024    12.3     1271      10.4         6.34
+MSLR λ_GLOBAL=0.3           0.055    6.2      473       5.8          4.92
+```
+
+MSLR cuts the error from 0.18 to ~0.01–0.05 and recovers the simulated activation. Note the last column: low-rank denoising also inflates OLS t-statistics outside the active regions (the fully sampled reference is ≈ 0 there), because the reconstructed residuals are no longer white. This is the same effect that inflates tSNR in real data (see the GLM section below): compare reconstructions at a fixed sampling pattern, and read the activation (ROI) and non-activation (elsewhere) columns together, rather than treating either as a calibrated statistic. Environment variables `MSLR_DEMO_NT`, `MSLR_DEMO_ITERS` and `MSLR_DEMO_PATCHES` (e.g. `"6,6,5"`) shrink or change the problem.
+
+### Memory and run time
+
+`run_recon` reads the whole k-space file into memory before extracting the sampled points, so peak memory is dominated by `Nx·Ny·Nz·Nvc·Nt × 8 bytes` (≈ 30 GB for the paper data: 90×90×60 voxels, 21 coils, 375 frames), plus one `Nx·Ny·Nz·Nt × 8 byte` image series per scale (≈ 1.5 GB each) and working copies during the iterations. A three-scale GPU run on that data used about 33 GB of VRAM. On a typical desktop, use the simulated demo above, or reconstruct a reduced version of your own data (fewer frames, fewer slices or a cropped FOV; keep the k-space and sensitivity maps consistent).
 
 ### Running a reconstruction
 
